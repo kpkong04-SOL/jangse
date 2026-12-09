@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#191f28">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="장세 신호등">
+<title>장세 신호등</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 아침에 한 번 훑는 신호등 — 차분하고 정확하게
+   IDEA: 교차로 신호등 상자. 세 개의 등 중 지금 켜진 것 하나가 크게 빛남
+   PICTURE: 첫 화면의 세로 신호등 + 오늘의 한 줄 판정
+   COLOUR and TYPE: 흰 바탕/밤 남색, 신호 빨강·노랑·초록만 색으로. Noto Sans KR
+   LAYOUT: 신호등 카드 → 위험까지 거리 → 11개 신호 → 공포·반도체 → 큰 사건 → 일정 */
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f6,#0f1419);--card:light-dark(#fff,#1a2129);--ink:light-dark(#191f28,#eef1f4);--sub:light-dark(#6b7684,#9aa5b1);--line:light-dark(#e5e8eb,#2a333d);--red:#f04452;--yel:#ffb31a;--grn:#1fb36b;--gray:light-dark(#b0b8c1,#4e5968);--box:light-dark(#20262d,#05080b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:720px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) max(4vw,14px) calc(48px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border-radius:22px;padding:22px;margin-bottom:14px}
+h2{font-size:19px;margin:0 0 12px;font-weight:700}
+.sub{color:var(--sub);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:4px 4px 12px}
+.top b{font-size:15px}
+.hero{display:grid;grid-template-columns:120px minmax(0,1fr);gap:22px;align-items:center}
+.lamp{background:var(--box);border-radius:30px;padding:14px;display:grid;gap:12px;justify-items:center;box-shadow:inset 0 -6px 0 rgba(0,0,0,.35)}
+.lamp i{width:72px;height:72px;border-radius:50%;background:#2c333a;display:block;box-shadow:inset 0 4px 10px rgba(0,0,0,.6)}
+.lamp i.on{animation:glow 2.4s ease-in-out infinite}
+.lamp i.r.on{background:var(--red);--g:var(--red)}.lamp i.y.on{background:var(--yel);--g:var(--yel)}.lamp i.g.on{background:var(--grn);--g:var(--grn)}
+@keyframes glow{50%{box-shadow:0 0 30px 6px var(--g)}}
+.ht{font-size:clamp(28px,6vw,40px);line-height:1.12;font-weight:800;margin:0 0 8px;text-wrap:balance}
+.hd{font-size:17px;margin:0 0 12px}
+.stage{display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-size:14px;padding:6px 12px;border-radius:999px;background:var(--bg);white-space:nowrap}
+.watch{margin-top:16px;padding:14px 16px;border-radius:14px;background:var(--bg);font-size:15px}
+@media(max-width:520px){.hero{grid-template-columns:1fr;justify-items:center;text-align:center}.lamp{grid-auto-flow:column;padding:12px 16px}.lamp i{width:54px;height:54px}.stage{justify-content:center}}
+</style>
+<div class="top"><b>장세 신호등</b><span class="sub" id="upd">불러오는 중…</span></div>
+<section class="card">
+  <div class="hero">
+    <div class="lamp" aria-hidden="true"><i class="r" id="lr"></i><i class="y" id="ly"></i><i class="g" id="lg"></i></div>
+    <div>
+      <p class="ht" id="title">불러오는 중…</p>
+      <p class="hd" id="do"></p>
+      <div class="stage" id="stage"></div>
+    </div>
+  </div>
+  <div class="watch" id="watch"></div>
+</section>
+
+<style>
+.gauge{margin:14px 0}.gauge:first-of-type{margin-top:0}
+.gl{display:flex;justify-content:space-between;gap:10px;font-size:15px;flex-wrap:wrap}
+.gl b{font-weight:500}.gl span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:5px;background:var(--bg);margin:6px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px}
+</style>
+<section class="card">
+  <h2>'위험' 단계까지 얼마나 남았나</h2>
+  <div id="gauges"></div>
+  <p class="sub" id="scen" style="margin:10px 0 0"></p>
+</section>
+
+<style>
+.row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0;padding-top:0}
+.dot{width:12px;height:12px;border-radius:50%}
+.row b{font-weight:500;display:block;font-size:15px}.row small{color:var(--sub);font-size:13px}
+.row .v{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cnt{display:flex;gap:14px;font-size:14px;margin-bottom:12px;flex-wrap:wrap}
+</style>
+<section class="card">
+  <h2>큰 흐름 신호 11개</h2>
+  <div class="cnt" id="cnt"></div>
+  <div id="list"></div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.two .card{margin:0}
+.big{font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:13px;padding:3px 10px;border-radius:999px;color:#fff;margin-left:6px;vertical-align:middle}
+@media(max-width:600px){.two{grid-template-columns:1fr}}
+</style>
+<div class="two" style="margin-bottom:14px">
+  <section class="card"><h2>공포·탐욕 지수</h2><div id="fg"></div></section>
+  <section class="card"><h2>반도체 따로 보기</h2><div id="semi"></div></section>
+</div>
+
+<style>
+.ev{padding:12px 0;border-top:1px solid var(--line)}.ev:first-child{border-top:0;padding-top:0}
+.ev b{font-size:15px;font-weight:700}.ev p{margin:4px 0 0;font-size:14px;color:var(--sub)}
+.lv{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--bg);margin-right:6px;white-space:nowrap}
+.sch{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.sch:first-child{border-top:0;padding-top:0}.sch .t{font-weight:700}
+@media(max-width:480px){.sch{grid-template-columns:1fr;gap:2px}}
+.more{display:block;text-align:center;padding:16px;border-radius:16px;background:var(--ink);color:var(--card);font-weight:700;text-decoration:none;min-height:44px}
+.err{color:var(--red)}
+</style>
+<section class="card"><h2>시장을 흔드는 큰 사건</h2><div id="events"></div></section>
+<section class="card"><h2>다가오는 일정</h2><div id="sched"></div></section>
+<a class="more" href="https://claude.ai/artifact/M7FH2fgbxXNDEh4Ff1yZEC" target="_blank" rel="noopener">자세히 보기 (원래 대시보드 열기)</a>
+<p class="sub" style="text-align:center;margin-top:14px">매일 아침 자동으로 새 숫자로 바뀌어요 · 투자 판단은 본인 몫이에요<br>아래로 당기거나 다시 열면 새 숫자를 불러와요</p>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL = {'빨강':'var(--red)','노랑':'var(--yel)','초록':'var(--grn)'};
+const col = l => COL[l] || 'var(--gray)';
+
+function render(d){
+  $('upd').textContent = d.as_of_label + ' · ' + d.updated_kst.slice(5).replace('-', '/') + ' 갱신';
+  $('lr').classList.toggle('on', d.light === '빨강');
+  $('ly').classList.toggle('on', d.light === '노랑');
+  $('lg').classList.toggle('on', d.light === '초록');
+  $('title').textContent = d.title;
+  $('do').textContent = d.do;
+  $('stage').innerHTML = [
+    `탈출 ${d.escape_stage}단계 · ${d.escape_name}`,
+    `회복 ${d.recovery_stage}단계 · ${d.recovery_name}`
+  ].map(t => `<span class="pill">${esc(t)}</span>`).join('');
+  $('watch').innerHTML = `<b>다음에 볼 것</b><br>${esc(d.watch)}<br><span class="sub">${esc(d.good)}</span>`;
+
+  $('gauges').innerHTML = d.gauges.map(g => {
+    const c = g.pct >= 80 ? 'var(--red)' : g.pct >= 50 ? 'var(--yel)' : 'var(--grn)';
+    return `<div class="gauge"><div class="gl"><b>${esc(g.name)}</b><span>${esc(g.now)}</span></div>
+      <div class="bar"><i style="width:${Math.max(0, Math.min(100, +g.pct || 0))}%;background:${c}"></i></div>
+      <div class="sub">${esc(g.note)}</div></div>`;
+  }).join('');
+  $('scen').textContent = '닮은 하락 유형: ' + d.scenario + ' — ' + d.scenario_why;
+
+  const n = l => d.checklist.filter(r => r.light === l).length;
+  $('cnt').innerHTML = [['빨강','위험'],['노랑','주의'],['초록','괜찮음']]
+    .map(([l, t]) => `<span><span class="dot" style="display:inline-block;background:${col(l)}"></span> ${t} ${n(l)}개</span>`).join('');
+  const ord = {'빨강':0,'노랑':1,'초록':2};
+  $('list').innerHTML = [...d.checklist].sort((a, b) => (ord[a.light] ?? 3) - (ord[b.light] ?? 3)).map(r =>
+    `<div class="row"><span class="dot" style="background:${col(r.light)}"></span>
+     <div><b>${esc(r.name)}</b><small>${esc(r.plain)}</small></div><span class="v">${esc(r.short)}</span></div>`).join('');
+
+  const f = d.fg;
+  $('fg').innerHTML = `<div class="big">${esc(f.score)}<span class="tag" style="background:var(--gray)">${esc(f.label)}</span></div>
+    <p style="margin:8px 0 4px;font-size:15px">${esc(f.plain)}</p><p class="sub" style="margin:0">${esc(f.note)}</p>`;
+  const s = d.semi;
+  $('semi').innerHTML = `<div class="big">${esc(s.chg)}<span class="tag" style="background:${col(s.light)}">${esc(s.light)}</span></div>
+    <p style="margin:8px 0 4px;font-size:15px"><b>${esc(s.title)}</b><br>${esc(s.plain)}</p>
+    <p class="sub" style="margin:0">꼭대기 대비 ${esc(s.dd)} · 200일선 대비 ${esc(s.gap200)}<br>${esc(s.note)}</p>`;
+
+  $('events').innerHTML = d.events.map(e =>
+    `<div class="ev"><span class="lv">${esc(e.level)}</span><b>${esc(e.title)}</b>
+     <p>${esc(e.status)} · ${esc(e.plain)}</p></div>`).join('');
+  $('sched').innerHTML = d.schedule.map(e =>
+    `<div class="sch"><span class="t">${esc(e.when)}</span><span>${esc(e.what)}<br><span class="sub">${esc(e.stage_note)}</span></span></div>`).join('');
+}
+
+fetch('data.json?t=' + Date.now(), {cache: 'no-store'})
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(render)
+  .catch(() => { $('title').innerHTML = '<span class="err">숫자를 불러오지 못했어요</span>'; $('upd').textContent = '잠시 뒤 다시 열어 주세요'; });
+}
+</script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}</script>
+</body>
+</html>
